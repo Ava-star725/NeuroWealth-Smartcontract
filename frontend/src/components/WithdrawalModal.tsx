@@ -20,7 +20,7 @@ interface WithdrawalModalProps {
   isOpen: boolean;
   onClose: () => void;
   userPublicKey: string | null;
-  /** Current USDC balance (display value) */
+  /** Exact USDC decimal string with at most seven fractional digits */
   balance: string;
   /** Whether the vault is currently paused */
   isPaused?: boolean;
@@ -187,6 +187,7 @@ const WithdrawalForm: React.FC<WithdrawalModalProps> = ({
                     setIsWithdrawAll(false);
                     setAmount(value);
                   }}
+                  decimalText
                   step="0.0000001"
                   min="0"
                   max={balance}
@@ -207,6 +208,11 @@ const WithdrawalForm: React.FC<WithdrawalModalProps> = ({
                   Withdraw All
                 </button>
               </div>
+              {amount && !isValidAmount && (
+                <p role="alert" className="mt-2 text-xs text-rose-400">
+                  Enter a positive USDC amount within your balance using up to 7 decimal places.
+                </p>
+              )}
               {isWithdrawAll && (
                 <p className="mt-1 text-xs text-indigo-400">
                   withdraw_all() will be called — burns all your shares at once.
@@ -272,7 +278,7 @@ const WithdrawalForm: React.FC<WithdrawalModalProps> = ({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Remaining Balance:</span>
+                <span className="text-slate-400">Estimated Remaining Balance:</span>
                 <span className="text-white font-mono">
                   {formatUnitsToAmount(available >= units ? available - units : 0n)} USDC
                 </span>
