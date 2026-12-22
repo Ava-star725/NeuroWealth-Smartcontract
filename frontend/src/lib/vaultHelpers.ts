@@ -188,7 +188,7 @@ export async function previewDepositToShares(
 }
 
 /** Simulate preview_withdraw against Soroban and return shares to be burned. */
-export async function previewWithdrawShares(publicKey: string, amountUsdc: number): Promise<number> {
+export async function previewWithdrawShares(publicKey: string, units: bigint): Promise<bigint> {
   const server = getServer();
   const account = await server.getAccount(publicKey);
   const tx = new TransactionBuilder(account, {
@@ -197,7 +197,7 @@ export async function previewWithdrawShares(publicKey: string, amountUsdc: numbe
   })
     .addOperation(getContract().call(
       'preview_withdraw',
-      nativeToScVal(toRawUnits(amountUsdc), { type: 'i128' }),
+      nativeToScVal(units, { type: 'i128' }),
     ))
     .setTimeout(30)
     .build();
@@ -207,7 +207,9 @@ export async function previewWithdrawShares(publicKey: string, amountUsdc: numbe
   }
   const result = (simulation as SorobanRpc.Api.SimulateTransactionSuccessResponse).result;
   if (!result) throw new Error('Withdrawal preview returned no result');
-  return fromRawUnits(scValToNative(result.retval) as bigint);
+  const shares = scValToNative(result.retval);
+  if (typeof shares !== 'bigint' || shares <= 0n) throw new Error('Invalid vault share estimate');
+  return shares;
 }
 
 // ─── Build + sign helpers ─────────────────────────────────────────────────────

@@ -13,10 +13,10 @@ describe('confirmed withdrawal regression', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('updates the dashboard only after the real withdrawal flow confirms a ledger hash', async () => {
-    vi.mocked(previewWithdrawShares).mockResolvedValue(9.75);
+    vi.mocked(previewWithdrawShares).mockResolvedValue(97_500_000n);
     vi.mocked(executeWithdrawal).mockResolvedValue({
       txHash: 'a'.repeat(64),
-      newBalance: 12.5,
+      newBalance: '12.5',
     });
     const onSuccess = vi.fn();
     render(
@@ -24,8 +24,7 @@ describe('confirmed withdrawal regression', () => {
         isOpen
         onClose={vi.fn()}
         userPublicKey="GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
-        balance={20}
-        exchangeRate={1}
+        balance="20"
         onSuccess={onSuccess}
       />,
     );
@@ -35,10 +34,10 @@ describe('confirmed withdrawal regression', () => {
     await screen.findByText(/confirm withdrawal/i);
     fireEvent.click(screen.getByRole('button', { name: /sign & withdraw/i }));
 
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(12.5));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('12.5'));
     expect(executeWithdrawal).toHaveBeenCalledWith(
       'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF',
-      7.5,
+      75_000_000n,
       false,
     );
     expect(await screen.findByText(/confirmed on stellar network/i)).toBeInTheDocument();
@@ -49,7 +48,7 @@ describe('confirmed withdrawal regression', () => {
   });
 
   it('keeps the displayed balance unchanged when Soroban rejects the submission', async () => {
-    vi.mocked(previewWithdrawShares).mockResolvedValue(4.5);
+    vi.mocked(previewWithdrawShares).mockResolvedValue(45_000_000n);
     vi.mocked(executeWithdrawal).mockRejectedValue(new Error('Soroban transaction failed'));
     const onSuccess = vi.fn();
     render(
@@ -57,8 +56,7 @@ describe('confirmed withdrawal regression', () => {
         isOpen
         onClose={vi.fn()}
         userPublicKey="GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
-        balance={20}
-        exchangeRate={1}
+        balance="20"
         onSuccess={onSuccess}
       />,
     );
