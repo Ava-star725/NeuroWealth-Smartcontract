@@ -1,7 +1,7 @@
 'use client';
 
 import { formatUnitsToAmount, parseAmountToUnits } from '@/lib/amountCodec';
-import { previewWithdrawShares } from '@/lib/vaultHelpers';
+import { executeWithdrawal, previewWithdrawShares } from '@/lib/vaultHelpers';
 import { AssetAmountInput } from '@/components/AssetAmountInput';
 
 import React, { useState, useCallback } from 'react';
@@ -14,7 +14,7 @@ import {
   ShieldAlert,
   Banknote,
 } from 'lucide-react';
-import { signWithFreighter } from '@/lib/freighter';
+import { getExplorerUrl } from '@/lib/explorer';
 
 interface WithdrawalModalProps {
   isOpen: boolean;
@@ -90,33 +90,25 @@ const WithdrawalForm: React.FC<WithdrawalModalProps> = ({
     setErrorMsg('');
 
     try {
-      // Build Soroban XDR for either withdraw(user, amount) or withdraw_all(user)
-      const fnName = isWithdrawAll ? 'withdraw_all' : 'withdraw';
-      const mockXdr = `AAAAAgAAAAD...SorobanVault.${fnName}(${userPublicKey.slice(0, 8)}...)...`;
-
-      const signed = await signWithFreighter(mockXdr);
-      if (!signed) throw new Error('Transaction signing was rejected.');
-
-      // Simulate Stellar ledger confirmation (~3-5 s)
-      await new Promise<void>((res) => setTimeout(res, 2500));
-
-      const hash = `0x${Array.from({ length: 64 }, () =>
-        Math.floor(Math.random() * 16).toString(16)
-      ).join('')}`;
-      setTxHash(hash);
-
-      // Optimistic dashboard update: reflect new balance immediately
-      const newBalance = formatUnitsToAmount(available >= units ? available - units : 0n);
-      onSuccess?.(newBalance);
-
+      const { txHash, newBalance } = await executeWithdrawal(userPublicKey, units, isWithdrawAll);
+      setTxHash(txHash);
       setStep('success');
+      if (newBalance !== null) {
+        try {
+          onSuccess?.(newBalance);
+        } catch (error) {
+          console.error('Could not refresh the confirmed balance', error);
+        }
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Transaction failed. Please try again.';
       console.error('Withdrawal failed:', err);
       setErrorMsg(message);
       setStep('error');
     }
-  }, [userPublicKey, isWithdrawAll, units, available, canProceed, onSuccess]);
+  }, [userPublicKey, isWithdrawAll, units, canProceed, onSuccess]);
+
+  const explorer = getExplorerUrl(txHash, process.env.NEXT_PUBLIC_SOROBAN_NETWORK_PASSPHRASE || 'testnet');
 
   const handleClose = () => {
     setStep('input');
@@ -224,7 +216,7 @@ const WithdrawalForm: React.FC<WithdrawalModalProps> = ({
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Network Fee:</span>
-                <span className="text-slate-400">&lt; 0.00001 XLM</span>
+                <span className="text-slate-400">Review in Freighter</span>
               </div>
             </div>
 
@@ -316,7 +308,7 @@ const WithdrawalForm: React.FC<WithdrawalModalProps> = ({
             <p className="text-sm text-slate-400">
               Signing transaction and waiting for Stellar ledger confirmation…
             </p>
-            <p className="text-xs text-indigo-400 mt-3">~3-5 seconds on Stellar Network</p>
+
           </div>
         )}
 
@@ -328,14 +320,15 @@ const WithdrawalForm: React.FC<WithdrawalModalProps> = ({
             </div>
             <h3 className="text-xl font-bold text-white mb-2">Withdrawal Successful!</h3>
             <p className="text-sm text-slate-400 mb-1">
-              <span className="text-emerald-400 font-semibold">{formatUnitsToAmount(units)} USDC</span>{' '}
-              sent to your wallet
+              {isWithdrawAll ? 'Full withdrawal' : `${formatUnitsToAmount(units)} USDC`} sent to your wallet
             </p>
             <p className="text-xs text-slate-500 mb-1 font-mono">
-              {txHash.substring(0, 14)}…{txHash.substring(txHash.length - 10)}
+              {explorer ? (
+                <a href={explorer} target="_blank" rel="noopener noreferrer">View on Stellar Expert</a>
+              ) : <span className="break-all">{txHash}</span>}
             </p>
             <p className="text-xs text-emerald-400 bg-emerald-500/10 py-2 px-3 rounded-lg border border-emerald-500/20 mb-6">
-              Confirmed in ~3.8 seconds on Stellar Network
+              Confirmed on Stellar Network
             </p>
             <button
               onClick={handleClose}

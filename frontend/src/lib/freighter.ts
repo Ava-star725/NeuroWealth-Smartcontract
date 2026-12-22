@@ -22,7 +22,7 @@ export async function isFreighterInstalled(): Promise<boolean> {
       }
       return true;
     }
-    return await checkFreighterConnected();
+    return (await checkFreighterConnected()).isConnected;
   } catch (err) {
     return false;
   }
@@ -82,8 +82,8 @@ export async function connectFreighterWallet(
       }
     }
 
-    const key = await requestFreighterAccess();
-    return key || null;
+    const { address } = await requestFreighterAccess();
+    return address || null;
   } catch (err: any) {
     console.error('Failed to connect Freighter wallet:', err);
     return null;
@@ -93,24 +93,23 @@ export async function connectFreighterWallet(
 /**
  * Signs a XDR transaction string using Freighter extension.
  */
-export async function signWithFreighter(xdr: string, networkPassphrase?: string): Promise<string | null> {
+export async function signWithFreighter(
+  xdr: string,
+  networkPassphrase = 'Test SDF Network ; September 2015',
+  address?: string,
+): Promise<string | null> {
   try {
-    if (typeof window !== 'undefined' && (window as any).freighter) {
-      const f = (window as any).freighter;
-      if (typeof f.signTransaction === 'function') {
-        const signed = await f.signTransaction(xdr, {
-          networkPassphrase: networkPassphrase || 'Test SDF Network ; September 2015'
-        });
-        if (signed) return signed;
-      }
+    const wallet = typeof window !== 'undefined' && (window as any).freighter;
+    const options = { networkPassphrase, address };
+    const result = wallet?.signTransaction
+      ? await wallet.signTransaction(xdr, options)
+      : await signFreighterTx(xdr, options);
+    if (typeof result === 'string') return result || null;
+    if (result?.error || (address && result?.signerAddress && result.signerAddress !== address)) {
+      return null;
     }
-
-    const signedXdr = await signFreighterTx(xdr, {
-      networkPassphrase: networkPassphrase || 'Test SDF Network ; September 2015'
-    });
-    return signedXdr;
-  } catch (err) {
-    console.error('User rejected or failed transaction signing:', err);
+    return result?.signedTxXdr || null;
+  } catch {
     return null;
   }
 }
