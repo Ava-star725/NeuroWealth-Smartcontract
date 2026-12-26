@@ -1,3 +1,4 @@
+import { stellarConfig } from '@/lib/stellarConfig';
 import {
   isConnected as checkFreighterConnected,
   requestAccess as requestFreighterAccess,
@@ -93,23 +94,25 @@ export async function connectFreighterWallet(
 /**
  * Signs a XDR transaction string using Freighter extension.
  */
-export async function signWithFreighter(
-  xdr: string,
-  networkPassphrase = 'Test SDF Network ; September 2015',
-  address?: string,
-): Promise<string | null> {
+export async function signWithFreighter(xdr: string, networkPassphrase?: string): Promise<string | null> {
+  if (networkPassphrase !== undefined && networkPassphrase !== stellarConfig.passphrase) return null;
   try {
-    const wallet = typeof window !== 'undefined' && (window as any).freighter;
-    const options = { networkPassphrase, address };
-    const result = wallet?.signTransaction
-      ? await wallet.signTransaction(xdr, options)
-      : await signFreighterTx(xdr, options);
-    if (typeof result === 'string') return result || null;
-    if (result?.error || (address && result?.signerAddress && result.signerAddress !== address)) {
-      return null;
+    if (typeof window !== 'undefined' && (window as any).freighter) {
+      const f = (window as any).freighter;
+      if (typeof f.signTransaction === 'function') {
+        const signed = await f.signTransaction(xdr, {
+          networkPassphrase: stellarConfig.passphrase
+        });
+        if (signed) return signed;
+      }
     }
-    return result?.signedTxXdr || null;
-  } catch {
+
+    const signedXdr = await signFreighterTx(xdr, {
+      networkPassphrase: stellarConfig.passphrase
+    });
+    return signedXdr;
+  } catch (err) {
+    console.error('User rejected or failed transaction signing:', err);
     return null;
   }
 }
